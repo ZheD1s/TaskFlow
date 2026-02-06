@@ -18,7 +18,7 @@
 ## Запуск проекта локально
 
 1. Клонируйте репозиторий:  
-   `git clone <URL вашего репозитория>`
+   `git clone https://github.com/ZheD1s/TaskFlow.git`
 
 2. Перейдите в папку проекта:  
    `cd TaskFlow`
