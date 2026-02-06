@@ -1,0 +1,150 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>TaskFlow</title>
+    <link rel="stylesheet" href="{% static 'core/style.css' %}">
+</head>
+<body>
+    <h1>TaskFlow - Список задач</h1>
+    <h2>Добавить новую задачу</h2>
+    <form id="add-task-form" method="POST">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Добавить</button>
+    </form>
+
+    <ul id="task-list">
+        {% for task in tasks %}
+            <li data-task-id="{{ task.id }}">
+                <span class="task-title">{{ task.title }}</span>
+                <a href="{% url 'delete_task' task.id %}" class="delete-link">Удалить</a>
+            </li>
+        {% empty %}
+            <li>Нет задач</li>
+        {% endfor %}
+    </ul>
+    <script>
+
+    document.addEventListener('DOMContentLoaded', function() {
+
+        // CSRF
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let cookie of cookies) {
+                    cookie = cookie.trim();
+                    if (cookie.startsWith(name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+
+        const form = document.getElementById('add-task-form');
+        const taskList = document.getElementById('task-list');
+
+        // ================= EDIT =================
+        function attachInlineEdit(span) {
+            span.addEventListener('click', function() {
+                const li = this.closest('li');
+                const taskId = li.dataset.taskId;
+                const currentTitle = this.textContent;
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = currentTitle;
+
+                this.replaceWith(input);
+                input.focus();
+
+                input.addEventListener('blur', function() {
+                    fetch(`/edit-ajax/${taskId}/`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRFToken': csrftoken
+                        },
+                        body: JSON.stringify({title: this.value})
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                        const newSpan = document.createElement('span');
+                        newSpan.textContent = data.title;
+                        newSpan.classList.add('task-title');
+                        input.replaceWith(newSpan);
+                        attachInlineEdit(newSpan);
+                    });
+                });
+            });
+        }
+
+        // ================= DELETE =================
+        function attachDelete(link){
+            link.addEventListener('click', function(e){
+                e.preventDefault();
+                const li = this.closest('li');
+
+                fetch(this.href, {
+                    method: 'POST',
+                    headers: {'X-CSRFToken': csrftoken}
+                }).then(res=>{
+                    if(res.ok) li.remove();
+                });
+            });
+        }
+
+        // Навешиваем на существующие
+        document.querySelectorAll('.task-title').forEach(attachInlineEdit);
+        document.querySelectorAll('.delete-link').forEach(attachDelete);
+
+        // ================= ADD =================
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const input = form.querySelector('input[name="title"]');
+            const title = input.value.trim();
+            if (!title) return;
+
+            fetch('/add-ajax/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrftoken
+                },
+                body: JSON.stringify({title:title})
+            })
+            .then(res => res.json())
+            .then(data => {
+                const li = document.createElement('li');
+                li.dataset.taskId = data.id;
+
+                const span = document.createElement('span');
+                span.textContent = data.title;
+                span.classList.add('task-title');
+
+                const del = document.createElement('a');
+                del.href = `/delete/${data.id}/`;
+                del.textContent = 'Удалить';
+                del.classList.add('delete-link');
+
+                li.appendChild(span);
+                li.appendChild(del);
+                taskList.appendChild(li);
+
+                input.value = '';
+                attachInlineEdit(span);
+                attachDelete(del);
+            });
+        });
+
+    });
+
+    </script>
+
+</body>
+</html>

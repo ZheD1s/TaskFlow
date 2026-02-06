@@ -1,0 +1,20 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environment
+.venv/
+
+# VSCode settings
+.vscode/
+
+# Database
+db.sqlite3
+
+# Logs
+*.log
+
+# Static & media
+staticfiles/
+media/
