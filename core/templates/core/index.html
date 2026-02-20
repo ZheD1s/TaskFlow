@@ -1,3 +1,7 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
@@ -15,9 +19,16 @@
         <button type="submit">Добавить</button>
     </form>
 
+    <div class="filters">
+        <button data-filter="all" class="filter-btn active">Все</button>
+        <button data-filter="active" class="filter-btn">Активные</button>
+        <button data-filter="completed" class="filter-btn">Выполненые</button>
+    </div>
+
     <ul id="task-list">
         {% for task in tasks %}
-            <li data-task-id="{{ task.id }}">
+            <li data-task-id="{{ task.id }}" data-completed="{{ task.completed|yesno:'true,false'}}" class="{% if task.completed %}done{% endif %}">
+                <input type="checkbox" class="toggle-status" {% if task.completed %}checked{% endif %}>
                 <span class="task-title">{{ task.title }}</span>
                 <a href="{% url 'delete_task' task.id %}" class="delete-link">Удалить</a>
             </li>
@@ -98,9 +109,32 @@
             });
         }
 
+        // ===== TOGGLE STATUS =====
+        function attachToggle(checkbox){
+            checkbox.addEventListener('change', function(){
+                const li = this.closest('li');
+                const taskId = li.dataset.taskId;
+
+                fetch(`/toggle/${taskId}/`, {
+                    method: 'POST',
+                    headers: {'X-CSRFToken': csrftoken}
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.completed){
+                        li.classList.add('done');
+                    } else {
+                        li.classList.remove('done');
+                    }
+                    li.dataset.completed = data.completed ? 'true' : 'false';
+                });
+            });
+        }
+
         // Навешиваем на существующие
         document.querySelectorAll('.task-title').forEach(attachInlineEdit);
         document.querySelectorAll('.delete-link').forEach(attachDelete);
+        document.querySelectorAll('.toggle-status').forEach(attachToggle)
 
         // ================= ADD =================
         form.addEventListener('submit', function(e) {
@@ -122,6 +156,11 @@
             .then(data => {
                 const li = document.createElement('li');
                 li.dataset.taskId = data.id;
+                li.dataset.completed = 'false';
+
+                const checkbox = document.createElement('input');
+                checkbox.type = 'checkbox';
+                checkbox.classList.add('toggle-status');
 
                 const span = document.createElement('span');
                 span.textContent = data.title;
@@ -132,6 +171,7 @@
                 del.textContent = 'Удалить';
                 del.classList.add('delete-link');
 
+                li.appendChild(checkbox);
                 li.appendChild(span);
                 li.appendChild(del);
                 taskList.appendChild(li);
@@ -139,12 +179,41 @@
                 input.value = '';
                 attachInlineEdit(span);
                 attachDelete(del);
+                attachToggle(checkbox);
             });
         });
+    
+    const filterButtons = document.querySelectorAll('.filter-btn');
 
+    filterButtons.forEach(btn => {
+        btn.addEventListener('click', function(){
+
+            // активная кнопка
+            filterButtons.forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+
+            const filter = this.dataset.filter;
+            const tasks = document.querySelectorAll('#task-list li');
+
+            tasks.forEach(task => {
+                const completed = task.dataset.completed === 'true';
+
+                if (filter === 'all') {
+                    task.style.display = 'flex';
+                }
+                else if (filter === 'active') {
+                    task.style.display = completed ? 'none' : 'flex';
+                }
+                else if (filter === 'completed') {
+                    task.style.display = completed ? 'flex' : 'none';
+                }
+            });
+        });
+    });
     });
 
     </script>
 
 </body>
 </html>
+{% endblock %}
